@@ -27,6 +27,7 @@ SINGLE_DAY_RISE_THRESHOLD = 10.0
 THREE_DAY_RISE_THRESHOLD = 15.0
 WEBHOOK_URL = os.getenv("DINGTALK_WEBHOOK_URL") or os.getenv("FEISHU_WEBHOOK_URL") or None
 DB_PATH = os.path.join(BASE_DIR, "steamdt_prices.db")
+BASE_FILE_PATH = os.path.join(BASE_DIR, "steamdt_base.json")
 
 WATCH_LIST = {
     "Desert Eagle | Heat Treated (Factory New)": 0,
@@ -228,12 +229,26 @@ WATCH_LIST = {
 def headers_for(key):
     return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
+def load_base_info():
+    if not os.path.exists(BASE_FILE_PATH):
+        print("steamdt_base.json 不存在，尝试从云端拉取...")
+        try:
+            resp = requests.get(f"{BASE_URL}/open/cs2/v1/base", headers=headers_for(API_KEYS[0]), timeout=60)
+            result = resp.json()
+            if result.get("success"):
+                with open(BASE_FILE_PATH, "w", encoding="utf-8") as f:
+                    json.dump(result.get("data"), f, ensure_ascii=False)
+                print("中英文对照表拉取并保存成功！")
+            else:
+                print(f"拉取失败: {result.get('errorMsg')}")
+        except Exception as e:
+            print(f"拉取异常: {e}")
+
 def get_cn_name(market_hash_name):
-    base_path = os.path.join(BASE_DIR, "steamdt_base.json")
-    if not os.path.exists(base_path):
+    if not os.path.exists(BASE_FILE_PATH):
         return market_hash_name
     try:
-        with open(base_path, "r", encoding="utf-8") as f:
+        with open(BASE_FILE_PATH, "r", encoding="utf-8") as f:
             base = json.load(f)
         for item in base:
             if item.get("marketHashName") == market_hash_name:
@@ -445,6 +460,7 @@ def check_consecutive_rise(conn, name, platform="YOUPIN"):
                 print(f"[ALERT] {msg.replace(chr(10), ' | ')}")
 
 def main():
+    load_base_info() # 每次启动先尝试加载或下载基础信息
     conn = init_db()
     print(f"--- 开始运行云端单次检查: {datetime.now(CST)} ---")
     
