@@ -2,12 +2,11 @@ name: SteamDT Monitor
 
 on:
   schedule:
-    # 每 30 分钟运行一次（UTC时间，这里的 30 代表每小时的 30 分）
     - cron: '30 * * * *'
-  workflow_dispatch: {} # 允许你在网页上手动点击测试
+  workflow_dispatch: {}
 
 permissions:
-  contents: write # 允许自动把数据库文件（去重记录）保存回仓库
+  contents: write
 
 jobs:
   run-monitor:
@@ -31,10 +30,12 @@ jobs:
           DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
         run: python monitor.py
 
-      - name: 保存去重记录
+      - name: 保存去重记录及基础库
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          touch steamdt_prices.db
           git add steamdt_prices.db
-          git diff --cached --quiet || git commit -m "更新告警去重记录"
+          if [ -f steamdt_base.json ]; then git add steamdt_base.json; fi
+          git diff --cached --quiet || git commit -m "更新告警记录及基础库"
           git push
